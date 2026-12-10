@@ -95,7 +95,7 @@ test('descargarCatalogos toma la tabla vigente, defectos, roles y parámetros de
     { id: '2', Version: 2, Vigente: true, Contenido: JSON.stringify({ ...TABLA_SEMILLA, version: 2 }) }];
   sp.listas.Catalogo_Defectos = [{ id: '5', Especie: 'CAROZO', Tipo: 'CALIDAD', Defecto: 'Nuevo', Activo: false }];
   sp.listas.Roles = [{ id: '7', Correo: 'Tomas@CylFruit.com', Rol: 'administrador' }];
-  sp.listas.Parametros = [{ id: '8', Clave: 'tMax', Valor: '25' }];
+  sp.listas.RC_Parametros = [{ id: '8', Clave: 'tMax', Valor: '25' }];
   sp.listas.Recepciones = [{ id: '9', IdLocal: 'z', Lote: '55', Especie: 'CEREZA' }];
   await descargarCatalogos({ db, sp });
   assert.equal((await db.leerCatalogo('clasificacion')).version, 2);

@@ -4,6 +4,6 @@ export const CONFIG = {
   clientId: '10fd9db5-58cc-4b64-b3a9-ad33ab097b51',                // Id. de aplicación (cliente) del registro en Entra
   siteHostname: 'cylfruit.sharepoint.com',            // por ejemplo: cylfruit.sharepoint.com
   sitePath: '/sites/ControlCalidadCL',
-  appVersion: '1.0.0',
+  appVersion: '1.0.1',
   scopes: ['Sites.ReadWrite.All', 'User.Read'],
 };

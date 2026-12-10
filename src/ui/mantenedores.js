@@ -187,12 +187,12 @@ const PANELES = {
     const guardar = async () => {
       if (p.tMin !== null && p.tMax !== null && p.tMin > p.tMax) return aviso('El mínimo no puede ser mayor que el máximo.', 'error');
       if (await intentar(async () => {
-        const filas = await ctx.sp.listar('Parametros');
+        const filas = await ctx.sp.listar('RC_Parametros');
         for (const clave of ['tMin', 'tMax']) {
           const fila = filas.find(f => f.Clave === clave);
           const Valor = p[clave] === null ? '' : String(p[clave]);
-          if (fila) await ctx.sp.actualizar('Parametros', fila.id, { Valor });
-          else await ctx.sp.crear('Parametros', { Title: clave, Clave: clave, Valor });
+          if (fila) await ctx.sp.actualizar('RC_Parametros', fila.id, { Valor });
+          else await ctx.sp.crear('RC_Parametros', { Title: clave, Clave: clave, Valor });
         }
         await uso('MANTENEDOR_PARAMETROS', `tMin ${p.tMin ?? 'vacío'}, tMax ${p.tMax ?? 'vacío'}`);
       }, 'Parámetros guardados.')) repintar();

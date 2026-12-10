@@ -25,3 +25,6 @@ test('definición de lista para Graph', () => {
   assert.deepEqual(d.columns.find(c => c.name === 'Frutos'), { name: 'Frutos', number: {} });
   assert.deepEqual(d.columns.find(c => c.name === 'IdLocal'), { name: 'IdLocal', text: {}, indexed: true });
 });
+test('la lista de parámetros usa un nombre propio para no chocar con la lista Parametros que ya existe en el sitio', () => {
+  assert.ok('RC_Parametros' in ESQUEMA); assert.ok(!('Parametros' in ESQUEMA));
+});

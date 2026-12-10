@@ -79,7 +79,7 @@ export async function descargarCatalogos({ db, sp }) {
   await db.guardarCatalogo('roles', roles.map(r => ({ id: r.id, correo: String(r.Correo || '').trim().toLowerCase(), rol: String(r.Rol || '').trim().toLowerCase() })));
 
   const parametros = { tMin: null, tMax: null };
-  for (const p of await sp.listar('Parametros')) if (p.Clave in parametros) parametros[p.Clave] = leerNumero(p.Valor);
+  for (const p of await sp.listar('RC_Parametros')) if (p.Clave in parametros) parametros[p.Clave] = leerNumero(p.Valor);
   await db.guardarCatalogo('parametros', parametros);
 
   const recepciones = await sp.listar('Recepciones', {}, ['IdLocal', 'Lote', 'Especie']);

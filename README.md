@@ -29,7 +29,7 @@ Cambiar el mismo número en `config.js` (`appVersion`) y en `sw.js` (`VERSION`) 
 
 ## Listas de SharePoint
 
-`Recepciones` (una fila por recepción, con totales y nota), `Recepciones_Calibres`, `Recepciones_Color`, `Recepciones_Defectos`, `Recepciones_Lecturas` (detalle en formato largo, unidas por `IdLocal`), `Catalogo_Defectos`, `Tabla_Clasificacion` (una fila por versión), `Catalogo_Productores`, `Parametros`, `Roles`, `Historial` y `Registro_Uso`.
+`Recepciones` (una fila por recepción, con totales y nota), `Recepciones_Calibres`, `Recepciones_Color`, `Recepciones_Defectos`, `Recepciones_Lecturas` (detalle en formato largo, unidas por `IdLocal`), `Catalogo_Defectos`, `Tabla_Clasificacion` (una fila por versión), `Catalogo_Productores`, `RC_Parametros`, `Roles`, `Historial` y `Registro_Uso`.
 
 Las fechas se guardan como texto en formato ISO (`2026-12-09`, `2026-12-09T14:20:00.000Z`); en Power BI hay que convertir el tipo de dato. Un defecto que no aparece en `Recepciones_Defectos` para una recepción vale cero.
 
