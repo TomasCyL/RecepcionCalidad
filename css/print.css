@@ -1,0 +1,12 @@
+@page { size: letter; margin: 12mm; }
+html { font-size: 10.5px; }
+body { background: #fff; }
+.no-imprimir, .encabezado, .franja-demo, .barra-pasos, .aviso-flotante, .modal-fondo { display: none !important; }
+.pagina { max-width: none; padding: 0; }
+.planilla { border: 0; padding: 0; }
+.tabla th, .tabla td { padding: 2px 5px; }
+.tabla thead th { background: #500015 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.dos-columnas { grid-template-columns: 1fr 1fr; }
+.nota-tarjeta, .tabla, section { break-inside: avoid; }
+.nota-final { font-size: 1.6rem; }
+h3 { margin: .6rem 0 .2rem; }
