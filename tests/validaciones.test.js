@@ -28,8 +28,12 @@ test('transporte a medias', () => { const r = regCereza(); r.transporte = { tipo
 test('transporte sin responder en cereza', () => { const r = regCereza(); r.transporte = null; assert.ok(errores(r).includes('SECCION_A_MEDIAS')); });
 test('transporte no aplica pasa', () => { const r = regCereza(); r.transporte = 'NO_APLICA'; assert.deepEqual(errores(r), []); });
 test('carozo no exige transporte', () => { const r = regCarozo(); r.transporte = null; assert.deepEqual(errores(r), []); });
-test('lecturas a medias', () => {
+test('cereza: un grupo de sólidos solubles acepta diez lecturas o menos', () => {
   const r = regCereza(); r.lecturas = r.lecturas.filter(l => !(l.grupo === 'Light (color 2)' && l.punto === 'SS' && l.fruto > 7));
+  assert.deepEqual(errores(r), []);
+});
+test('carozo: las presiones de un grupo empezado van completas', () => {
+  const r = regCarozo(); r.lecturas = r.lecturas.filter(l => !(l.grupo === 'Chico' && l.punto === 'Punta' && l.fruto > 3));
   assert.ok(errores(r).includes('SECCION_A_MEDIAS'));
 });
 test('lecturas sin responder', () => { const r = regCarozo(); r.lecturas = null; assert.ok(errores(r).includes('SECCION_A_MEDIAS')); });
@@ -40,8 +44,6 @@ test('un grupo de lecturas completamente vacío se acepta', () => {
 test('nectarín sin pulpa', () => { const r = regCarozo(); r.cabecera.pulpa = null; assert.ok(errores(r).includes('PULPA_FALTANTE')); });
 test('durazno sin pulpa pasa', () => { const r = regCarozo(); r.cabecera.subEspecie = 'Durazno'; r.cabecera.pulpa = null; assert.deepEqual(errores(r), []); });
 test('valor negativo', () => { const r = regCarozo(); r.lecturas[0].valor = -1; assert.ok(errores(r).includes('VALOR_IMPOSIBLE')); });
-test('exportable sobre cien', () => { const r = regCarozo(); r.cierre.exportable = 120; assert.ok(errores(r).includes('VALOR_IMPOSIBLE')); });
-test('cierre sin exportable', () => { const r = regCarozo(); r.cierre.exportable = null; assert.ok(errores(r).includes('CIERRE_INCOMPLETO')); });
 test('controles sin responder', () => { const r = regCarozo(); r.controles.polilla = null; assert.ok(errores(r).includes('CONTROLES_INCOMPLETOS')); });
 test('temperatura sin parámetro no avisa', () => {
   const r = regCereza(); r.cabecera.tPulpa = 40;
@@ -52,12 +54,6 @@ test('temperatura con parámetro avisa', () => {
   const v = validarRegistro(r, { ...ctx, parametros: { tMin: 0, tMax: 25 } });
   assert.ok(codigos(v.avisos).includes('TEMPERATURA_FUERA_DE_RANGO')); assert.deepEqual(codigos(v.errores), []);
 });
-test('exportable que no cuadra avisa, no bloquea', () => {
-  const r = regCarozo(); r.cierre.exportable = 95;
-  const v = validarRegistro(r, ctx);
-  assert.ok(codigos(v.avisos).includes('EXPORTABLE_NO_CUADRA')); assert.deepEqual(codigos(v.errores), []);
-});
-test('exportable que cuadra no avisa', () => assert.deepEqual(codigos(validarRegistro(regCarozo(), ctx).avisos), []));
 test('cada hallazgo trae sección y mensaje', () => {
   const r = regCereza(); r.totalMuestra = 0;
   for (const h of validarRegistro(r, ctx).errores) { assert.ok(h.seccion); assert.ok(h.mensaje.length > 5); }
@@ -70,4 +66,12 @@ test('defecto elegido sin número de frutos bloquea', () => {
 });
 test('defecto elegido con cero frutos bloquea', () => {
   const r = regCarozo(); r.defectos[0].frutos = 0; assert.ok(errores(r).includes('DEFECTO_SIN_FRUTOS'));
+});
+test('cereza no exige controles', () => {
+  const r = regCereza(); r.controles = { hidrocoolerCampo: null, esponjasMojadas: null, danoLarvario: null, polilla: null };
+  assert.deepEqual(errores(r), []);
+});
+test('el exportable no se digita: un registro sin exportable guardado pasa', () => {
+  const r = regCarozo(); r.cierre.exportable = null; assert.deepEqual(errores(r), []);
+  assert.deepEqual(codigos(validarRegistro(r, ctx).avisos), []);
 });

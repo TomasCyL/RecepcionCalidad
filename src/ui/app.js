@@ -5,6 +5,7 @@ import { crearSPLocal } from '../data/sp-local.js';
 import { ctx, cargarCatalogosDeCache, asignarRoles, sincronizarTodo, uso } from './contexto.js';
 import { h, montar, aviso } from './dom.js';
 import { pantallaInicio } from './inicio.js';
+import { pantallaLotes } from './lotes.js';
 import { pantallaRegistro } from './registro.js';
 import { pantallaResumen } from './resumen.js';
 import { pantallaBandeja } from './bandeja.js';
@@ -17,6 +18,7 @@ const RUTAS = [
   [/^#\/detalle\/([^/]+)$/, pantallaDetalle],
   [/^#\/bandeja$/, pantallaBandeja],
   [/^#\/mantenedores(?:\/([^/]+))?$/, pantallaMantenedores],
+  [/^#\/nueva\/(CEREZA|CAROZO)$/, pantallaLotes],
   [/^#\/inicio$/, pantallaInicio],
 ];
 
@@ -48,8 +50,9 @@ async function arrancar() {
     const sesion = await iniciarSesion();
     if (!sesion) return;                       // se redirigió a la página de inicio de sesión
     ctx.usuario = { ...sesion, roles: [] };
-    ctx.sp = crearSP({ graphFetch, idSitio });
-    ctx.graph = { graphFetch, idSitio };
+    ctx.sp = crearSP({ graphFetch, idSitio: () => idSitio() });
+    ctx.spAgro = crearSP({ graphFetch, idSitio: () => idSitio(CONFIG.catalogoSdtSitePath) });
+    ctx.graph = { graphFetch, idSitio: () => idSitio() };
   }
   await cargarCatalogosDeCache();
   asignarRoles();

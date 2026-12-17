@@ -42,3 +42,19 @@ Las fechas se guardan como texto en formato ISO (`2026-12-09`, `2026-12-09T14:20
 - `src/domain/`: reglas de negocio sin interfaz (formularios, cálculos, validaciones, clasificación, estados, catálogo).
 - `src/data/`: almacenamiento en la tablet, sesión Microsoft, listas de SharePoint y sincronización.
 - `src/ui/`: pantallas.
+
+## Lotes desde SDT (robot)
+
+Desde la versión 1.0.8 la app ofrece los lotes recibidos en SDT: al elegir uno, la cabecera (lote, productor, especie, variedad, bins, fecha y hora) se llena sola.
+
+- `robot/sincronizar_lotes.py` lee de SDT el informe de recepción de fruta a proceso (y el de ingreso a proceso) y deja los lotes de los últimos tres días en la lista `RC_SDT` del sitio ControlCalidadCL, en ítems `lotes-1`, `lotes-2`… y `lotes-meta`.
+- `.github/workflows/sincronizar-sdt.yml` lo corre a pedido (Actions > Sincronizar SDT > Run workflow). La corrida automática cada cinco minutos está escrita pero desactivada hasta que la primera corrida termine en verde.
+- Estado del lote: «En pesaje» (recepción abierta), «Recepcionado» (recepción cerrada), «A proceso» (el lote figura en el ingreso a proceso).
+
+Para que funcione hace falta, una sola vez:
+
+1. Lista `RC_SDT` en ControlCalidadCL con una columna `Valor` (varias líneas de texto).
+2. Secretos `SDT_USUARIO` y `SDT_CLAVE` en el repositorio (Settings > Secrets and variables > Actions).
+3. En Entra, en el registro del robot (`GRAPH_CLIENT_ID` del workflow): credencial federada para este repositorio (rama main) y permiso de escritura `Sites.Selected` sobre el sitio ControlCalidadCL.
+
+Mientras eso no esté, la app funciona igual con el lote digitado a mano.

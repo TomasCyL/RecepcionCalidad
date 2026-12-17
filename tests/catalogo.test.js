@@ -89,3 +89,24 @@ test('renombrar un defecto que no participa en la nota no crea versión', async 
   assert.equal(renombrarEnAgrupacion(TABLA_SEMILLA, 'CAROZO', 'Russet', 'Russet leve'), null);
   assert.equal(renombrarEnAgrupacion(TABLA_SEMILLA, 'CEREZA', 'Punta blanda', 'X'), null);
 });
+test('catálogo agrícola de SDT: cereza y carozos con su sub-especie, sin repetidos ni otras especies', async () => {
+  const { desdeCatalogoAgricola } = await import('../src/domain/catalogo.js');
+  const filas = [
+    { p: 'AGRICOLA UNO', csg: '1', pr: 'A', e: 'CEREZAS', v: 'LAPINS', kg: 1 },
+    { p: 'AGRICOLA UNO', csg: '2', pr: 'B', e: 'CEREZAS', v: 'LAPINS', kg: 0 },
+    { p: 'AGRICOLA UNO', csg: '1', pr: 'A', e: 'NECTARINES', v: 'PIO 712' },
+    { p: 'AGRICOLA DOS', csg: '3', pr: 'C', e: 'CIRUELAS', v: "D'AGEN" },
+    { p: 'AGRICOLA DOS', csg: '3', pr: 'C', e: 'DURAZNOS', v: 'ELEGANT LADY' },
+    { p: 'AGRICOLA DOS', csg: '3', pr: 'C', e: 'PLUMCOT', v: 'X' }, { p: 'AGRICOLA DOS', csg: '3', pr: 'C', e: 'DAMASCOS', v: 'Y' },
+    { p: 'AGRICOLA TRES', csg: '4', pr: 'D', e: 'NARANJAS', v: 'FUKUMOTO' }, { p: 'AGRICOLA TRES', e: 'KIWI', v: 'HAYWARD' },
+    { p: '', e: 'CEREZAS', v: 'REGINA' }, { p: 'AGRICOLA TRES', e: 'CEREZAS', v: '' }, { csg: '9' },
+  ];
+  assert.deepEqual(desdeCatalogoAgricola(filas), [
+    { especie: 'CEREZA', subEspecie: null, productor: 'AGRICOLA UNO', variedad: 'LAPINS', pulpa: null },
+    { especie: 'CAROZO', subEspecie: 'Nectarín', productor: 'AGRICOLA UNO', variedad: 'PIO 712', pulpa: null },
+    { especie: 'CAROZO', subEspecie: 'Ciruela', productor: 'AGRICOLA DOS', variedad: "D'AGEN", pulpa: null },
+    { especie: 'CAROZO', subEspecie: 'Durazno', productor: 'AGRICOLA DOS', variedad: 'ELEGANT LADY', pulpa: null },
+    { especie: 'CAROZO', subEspecie: 'Plumcot', productor: 'AGRICOLA DOS', variedad: 'X', pulpa: null },
+    { especie: 'CAROZO', subEspecie: 'Damasco', productor: 'AGRICOLA DOS', variedad: 'Y', pulpa: null },
+  ]);
+});

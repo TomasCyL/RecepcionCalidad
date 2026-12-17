@@ -43,3 +43,15 @@ export function ssPromedioGeneral(reg) {
   const v = promediosLecturas(reg).general['SS'];
   return v === undefined ? null : v;
 }
+
+// % de precalibre: frutos del calibre PC sobre el total de la muestra.
+export function precalibrePct(reg) {
+  return porcentaje(reg.calibres?.PC ?? 0, reg.totalMuestra);
+}
+
+// % exportable: cien menos el total de defectos de calidad y condición, menos el precalibre. No se digita.
+export function exportableCalculado(reg) {
+  const defectos = totalesDefectos(reg).total.pct;
+  const precalibre = precalibrePct(reg);
+  return defectos === null || precalibre === null ? null : r2(Math.max(0, 100 - defectos - precalibre));
+}

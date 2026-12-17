@@ -3,6 +3,7 @@ import { ctx, sincronizarTodo, uso } from './contexto.js';
 import { h, montar, ir, aviso, confirmar, pedirTexto } from './dom.js';
 import { encabezado, franjaDemo } from './marco.js';
 import { campo, entradaNumero, selector } from './campos.js';
+import { fechaHoraCL } from './vista.js';
 import { tieneRol } from '../domain/estados.js';
 import { NOTAS, TABLA_SEMILLA } from '../domain/clasificacion.js';
 import { agregarDefecto, renombrarDefecto, nuevaVersionTabla, leerCatalogoCSV, renombrarEnAgrupacion, sinTildes } from '../domain/catalogo.js';
@@ -224,10 +225,17 @@ const PANELES = {
       const propias = actuales.filter(p => p.especie === v);
       return `${t}: ${new Set(propias.map(p => sinTildes(p.productor))).size} productores, ${propias.length} combinaciones productor-variedad`;
     });
+    const meta = ctx.cat.productoresMeta;
+    const deSdt = meta?.origen === 'SDT';
     return h('div', {}, h('h1', {}, 'Catálogo de productores y variedades'),
-      h('p', { class: 'ayuda' }, 'Importa un archivo CSV exportado del mantenedor de SDT, separado por punto y coma, con las columnas: Especie;Productor;Variedad;Pulpa. Especie debe decir CEREZA o CAROZO.'),
+      deSdt
+        ? h('p', { class: 'correcto' }, `Se lee automáticamente del catálogo de SDT que publica Producción Agrícola (lista AG_Catalogo). Última publicación: ${meta.actualizado ? fechaHoraCL(meta.actualizado) : 'sin fecha'}.`)
+        : h('p', { class: 'alerta' }, ctx.demo ? 'En modo demostración el catálogo se importa por archivo.' : 'No se pudo leer el catálogo de SDT de Producción Agrícola; se usa el catálogo importado por archivo.'),
       h('ul', {}, resumen.map(r => h('li', {}, r))),
-      campo('Archivo CSV', h('input', { type: 'file', accept: '.csv,text/csv', onchange: importar })));
+      h('p', { class: 'ayuda' }, deSdt
+        ? 'La app lo vuelve a leer cada vez que se abre con señal. Si falta un productor o una variedad, hay que actualizarlo en SDT y publicar desde el Mantenedor de Producción Agrícola.'
+        : 'Importa un archivo CSV separado por punto y coma, con las columnas: Especie;Productor;Variedad;Pulpa. Especie debe decir CEREZA o CAROZO.'),
+      deSdt ? null : campo('Archivo CSV', h('input', { type: 'file', accept: '.csv,text/csv', onchange: importar })));
   },
 
   async instalacion(repintar) {

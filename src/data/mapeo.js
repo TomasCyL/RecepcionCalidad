@@ -1,6 +1,6 @@
 // Conversión entre un registro de la app y las filas de las listas de SharePoint.
 import { PLANTA } from '../domain/formularios.js';
-import { totalesDefectos, ssPromedioGeneral } from '../domain/calculos.js';
+import { totalesDefectos, ssPromedioGeneral, exportableCalculado } from '../domain/calculos.js';
 import { NOTAS } from '../domain/clasificacion.js';
 
 const esNumero = v => typeof v === 'number' && Number.isFinite(v);
@@ -20,7 +20,7 @@ export function aFilas(reg, versionApp = '') {
     Reflectante: tr.reflectante ?? null, Termo: tr.termo ?? null, Seteo: tr.seteo ?? null,
     TotalMuestra: reg.totalMuestra, LecturasEstado: estadoSeccion(reg.lecturas),
     PctDefCalidad: tot.calidad.pct, PctDefCondicion: tot.condicion.pct, PctDefTotal: tot.total.pct, SSPromedio: ssPromedioGeneral(reg),
-    Exportable: reg.cierre.exportable, VelocidadProceso: reg.cierre.velocidadProceso,
+    Exportable: exportableCalculado(reg), VelocidadProceso: reg.cierre.velocidadProceso,
     HidrocoolerCampo: reg.controles.hidrocoolerCampo, EsponjasMojadas: reg.controles.esponjasMojadas,
     DanoLarvario: reg.controles.danoLarvario, Polilla: reg.controles.polilla,
     Nota: reg.nota ? reg.nota.final : null, NotaTexto: reg.nota ? NOTAS[reg.especie][reg.nota.final] : null,

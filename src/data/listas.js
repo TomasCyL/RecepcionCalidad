@@ -22,6 +22,7 @@ export const ESQUEMA = {
   Tabla_Clasificacion: [c('Version', 'number'), c('Vigente', 'boolean'), c('Contenido', 'note'), ...t('CambiadoPor', 'CambiadoEl')],
   Catalogo_Productores: [...t('Especie', 'Productor', 'Variedad', 'Pulpa'), c('Activo', 'boolean')],
   RC_Parametros: t('Clave', 'Valor'),
+  RC_SDT: [c('Valor', 'note')],
   Roles: t('Correo', 'Rol'),
   Historial: [c('IdLocal', 'text', true), ...t('De', 'A', 'Usuario', 'FechaHora'), c('Comentario', 'note')],
   Registro_Uso: [...t('Usuario', 'Accion', 'FechaHora', 'VersionApp'), c('Detalle', 'note')],

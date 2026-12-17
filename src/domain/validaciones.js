@@ -1,6 +1,7 @@
 // Reglas que se revisan antes de enviar un registro.
+import { buscarLote } from './lotes.js';
 import { FORMULARIOS } from './formularios.js';
-import { sumaFrutos, totalesDefectos } from './calculos.js';
+import { sumaFrutos } from './calculos.js';
 
 const esNumero = v => typeof v === 'number' && Number.isFinite(v);
 const vacio = v => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
@@ -63,25 +64,21 @@ export function validarRegistro(reg, ctx = {}) {
     ...Object.values(reg.calibres || {}), ...Object.values(reg.colores || {}), ...(reg.defectos || []).map(d => d.frutos),
     ...(Array.isArray(reg.lecturas) ? reg.lecturas.map(l => l.valor) : []), cab.bins, total,
   ].filter(esNumero);
-  const exp = reg.cierre?.exportable;
-  if (numeros.some(n => n < 0) || (esNumero(exp) && (exp < 0 || exp > 100))) {
-    err('VALOR_IMPOSIBLE', 'cierre', 'Hay valores negativos o un exportable fuera de 0 a 100.');
-  }
+  if (numeros.some(n => n < 0)) err('VALOR_IMPOSIBLE', 'calibres', 'Hay valores negativos.');
 
   // Controles y cierre
   const ctrl = reg.controles || {};
-  const exigidos = reg.especie === 'CEREZA' ? ['hidrocoolerCampo', 'esponjasMojadas', 'danoLarvario'] : ['polilla'];
+  const exigidos = reg.especie === 'CEREZA' ? [] : ['polilla'];
   if (exigidos.some(c => typeof ctrl[c] !== 'boolean')) err('CONTROLES_INCOMPLETOS', 'controles', 'Falta responder los controles (sí o no).');
-  if (!esNumero(exp)) err('CIERRE_INCOMPLETO', 'cierre', 'Falta el porcentaje exportable.');
 
   // Avisos
   const p = ctx.parametros || {};
   if (esNumero(cab.tPulpa) && ((esNumero(p.tMin) && cab.tPulpa < p.tMin) || (esNumero(p.tMax) && cab.tPulpa > p.tMax))) {
     avi('TEMPERATURA_FUERA_DE_RANGO', 'cabecera', 'La temperatura de pulpa está fuera del rango definido.');
   }
-  const pctDef = totalesDefectos(reg).total.pct;
-  if (esNumero(exp) && esNumero(pctDef) && exp <= 100 && Math.abs(exp - (100 - pctDef)) > 5) {
-    avi('EXPORTABLE_NO_CUADRA', 'cierre', 'El exportable difiere en más de 5 puntos de cien menos los defectos.');
+  // El lote no está entre los recibidos que informa SDT (solo se compara si esa lista está cargada).
+  if (ctx.lotesSdt?.length && String(cab.lote ?? '').trim() && !buscarLote(ctx.lotesSdt, reg.especie, cab.lote)) {
+    avi('LOTE_NO_EN_SDT', 'cabecera', `El lote ${cab.lote} no aparece entre los recibidos en SDT. Revisa el número.`);
   }
   return { errores, avisos };
 }
@@ -93,6 +90,8 @@ function lecturasCompletas(lecturas, g) {
     const delGrupo = lecturas.filter(l => l.grupo === grupo && g.puntos.includes(l.punto) && esNumero(l.valor));
     if (delGrupo.length === 0) continue;
     algunGrupo = true;
+    // Sólidos solubles por color (cereza): valen las lecturas que haya, hasta el máximo. Las presiones de carozo van completas.
+    if (g.tipo === 'SS_POR_COLOR') continue;
     for (const punto of g.puntos) {
       if (delGrupo.filter(l => l.punto === punto).length !== porGrupo) return false;
     }

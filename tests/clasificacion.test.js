@@ -21,7 +21,7 @@ test('cereza lote 102726: nota 4 por partidura 12 %', () => {
   const n = calcularNota(regCereza(), TABLA_SEMILLA);
   assert.equal(n.final, 4); assert.equal(n.factorDecisivo, 'Partidura');
   assert.equal(n.detalle.find(d => d.factor === 'Partidura').valor, 12);
-  assert.equal(n.detalle.find(d => d.factor === 'Exportable').nota, 3);
+  assert.equal(n.detalle.find(d => d.factor === 'Exportable').nota, 4);   // 59,5 % con el precalibre descontado
   assert.equal(n.detalle.find(d => d.factor === 'Sólidos solubles').nota, 1);
 });
 test('valor límite queda en la mejor nota: carozo machucón', () => {
@@ -31,11 +31,16 @@ test('valor límite queda en la mejor nota: carozo machucón', () => {
   assert.equal(notaCarozo(carozoCon([['Machucón', 60]])), 'Objetado');      // 15 %
   assert.equal(notaCarozo(carozoCon([['Machucón', 61]])), 'Rechazado');
 });
-test('valor límite: exportable de carozo', () => {
-  assert.equal(notaCarozo(carozoCon([], { cierre: { exportable: 85 } })), 'Especial');
-  assert.equal(notaCarozo(carozoCon([], { cierre: { exportable: 85.1 } })), 'Premium');
-  assert.equal(notaCarozo(carozoCon([], { cierre: { exportable: 60.5 } })), 'Objetado');
-  assert.equal(notaCarozo(carozoCon([], { cierre: { exportable: 39.9 } })), 'Rechazado');
+test('valor límite: exportable de carozo (calculado desde los defectos y el precalibre)', () => {
+  const con = frutos => notaCarozo(carozoCon([['Russet', frutos]]));   // Russet no suma a ningún factor: solo mueve el exportable; el precalibre de la planilla resta 0,5
+  assert.equal(con(58), 'Especial');      // 14,5 % de defectos + 0,5 % de precalibre → exportable 85
+  assert.equal(con(57), 'Premium');       // exportable 85,25
+  assert.equal(con(156), 'Objetado');     // exportable 60,5
+  assert.equal(con(239), 'Rechazado');    // exportable 39,75
+});
+test('la nota ignora un exportable digitado y usa el calculado', () => {
+  const n = calcularNota({ ...regCarozo(), lecturas: 'NO_APLICA', cierre: { exportable: 99 } }, TABLA_SEMILLA);
+  assert.equal(n.detalle.find(d => d.factor === 'Exportable').valor, 79.5);
 });
 test('valor límite: sólidos solubles de cereza en 10 es nota 4', () => {
   const r = regCereza(); r.defectos = []; r.cierre.exportable = 90;

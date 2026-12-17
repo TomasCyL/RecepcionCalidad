@@ -7,7 +7,6 @@ export class ErrorSinConexion extends Error {
 
 let cliente = null;
 let cuenta = null;
-let sitioId = null;
 
 async function msalCliente() {
   if (cliente) return cliente;
@@ -79,11 +78,13 @@ export async function graphFetch(ruta, opciones = {}) {
   return resp.json();
 }
 
-export async function idSitio() {
-  if (sitioId) return sitioId;
-  const cache = localStorage.getItem('rc.sitioId');
-  if (cache) return (sitioId = cache);
-  const sitio = await graphFetch(`/sites/${CONFIG.siteHostname}:${CONFIG.sitePath}?$select=id`);
-  localStorage.setItem('rc.sitioId', sitio.id);
-  return (sitioId = sitio.id);
+const sitios = {};
+export async function idSitio(sitePath = CONFIG.sitePath) {
+  if (sitios[sitePath]) return sitios[sitePath];
+  const clave = `rc.sitioId.${sitePath}`;
+  const cache = localStorage.getItem(clave);
+  if (cache) return (sitios[sitePath] = cache);
+  const sitio = await graphFetch(`/sites/${CONFIG.siteHostname}:${sitePath}?$select=id`);
+  localStorage.setItem(clave, sitio.id);
+  return (sitios[sitePath] = sitio.id);
 }

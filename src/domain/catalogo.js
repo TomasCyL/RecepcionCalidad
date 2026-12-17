@@ -67,3 +67,23 @@ export function renombrarEnAgrupacion(tabla, especie, viejo, nuevo) {
   const agrupacion = tabla.agrupacion.map(a => (a.especie === especie ? { ...a, defectos: a.defectos.map(d => (d === viejo ? nuevo : d)) } : a));
   return { version: tabla.version + 1, tramos: tabla.tramos, agrupacion };
 }
+
+// Catálogo que publica el Mantenedor de Producción Agrícola desde SDT: filas { p: productor, e: especie, v: variedad, ... }.
+export const ESPECIES_SDT = {
+  CEREZAS: ['CEREZA', null], NECTARINES: ['CAROZO', 'Nectarín'], DURAZNOS: ['CAROZO', 'Durazno'], CIRUELAS: ['CAROZO', 'Ciruela'],
+  PLUMCOT: ['CAROZO', 'Plumcot'], 'CHERRY PLUM': ['CAROZO', 'Cherry plum'], DAMASCOS: ['CAROZO', 'Damasco'],
+};
+
+export function desdeCatalogoAgricola(filas) {
+  const unicas = new Map();
+  for (const f of filas || []) {
+    const destino = ESPECIES_SDT[String(f?.e ?? '').trim().toUpperCase()];
+    const productor = String(f?.p ?? '').trim();
+    const variedad = String(f?.v ?? '').trim();
+    if (!destino || !productor || !variedad) continue;
+    const [especie, subEspecie] = destino;
+    const clave = `${especie}|${subEspecie}|${sinTildes(productor)}|${sinTildes(variedad)}`;
+    if (!unicas.has(clave)) unicas.set(clave, { especie, subEspecie, productor, variedad, pulpa: null });
+  }
+  return [...unicas.values()];
+}

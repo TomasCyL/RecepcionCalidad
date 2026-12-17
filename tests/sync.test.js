@@ -39,10 +39,10 @@ test('reintentar tras un corte no duplica filas', async () => {
 test('reenviar un registro corregido actualiza, no duplica', async () => {
   const { db, sp, reg, deps } = await preparar();
   await sincronizar(deps);
-  reg.defectos = reg.defectos.slice(0, 2); reg.cierre.exportable = 88; reg.sync = 'PENDIENTE';
+  reg.defectos = reg.defectos.slice(0, 2); reg.sync = 'PENDIENTE';
   await db.guardarRegistro(reg); await db.encolar({ tipo: 'REGISTRO', idLocal: reg.idLocal });
   await sincronizar(deps);
-  assert.equal(sp.listas.Recepciones.length, 1); assert.equal(sp.listas.Recepciones[0].Exportable, 88);
+  assert.equal(sp.listas.Recepciones.length, 1); assert.equal(sp.listas.Recepciones[0].Exportable, 98.5);   // 1 % de defectos y 0,5 % de precalibre
   assert.equal(sp.listas.Recepciones_Defectos.length, 2);
 });
 test('mismo lote desde otra tablet queda en CONFLICTO y no se sube', async () => {
@@ -125,4 +125,61 @@ test('un error que no es de conexión en un ítem no bloquea los siguientes', as
   assert.equal(r.subidos, 1); assert.equal(r.pendientes, 1); assert.match(r.error, /403/);
   assert.equal(sp.listas.Recepciones.length, 1);
   assert.deepEqual((await db.leerCola()).map(c => c.tipo), ['USO']);
+});
+test('el catálogo de productores se toma del catálogo de SDT que publica Producción Agrícola', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso(); const spAgro = spFalso();
+  sp.listas.Catalogo_Productores = [{ id: '1', Especie: 'CEREZA', Productor: 'DEL CSV', Variedad: 'X', Activo: true }];
+  spAgro.listas.AG_Catalogo = [
+    { id: '1', Title: 'catalogo-1', Valor: JSON.stringify([{ p: 'AGRICOLA UNO', e: 'CEREZAS', v: 'LAPINS' }]) },
+    { id: '2', Title: 'catalogo-2', Valor: JSON.stringify([{ p: 'AGRICOLA DOS', e: 'NECTARINES', v: 'PIO 712' }]) },
+    { id: '3', Title: 'catalogo-meta', Valor: JSON.stringify({ ts: '2026-12-10T14:42:32.771Z', filas: 2 }) },
+    { id: '4', Title: 'bisemanal-1', Valor: JSON.stringify([{ p: 'NO VA', e: 'CEREZAS', v: 'Z' }]) },
+    { id: '5', Title: 'corea-1', Valor: '[' },
+  ];
+  await descargarCatalogos({ db, sp, spAgro });
+  assert.deepEqual((await db.leerCatalogo('productores')).map(p => p.productor), ['AGRICOLA UNO', 'AGRICOLA DOS']);
+  assert.deepEqual(await db.leerCatalogo('productoresMeta'), { origen: 'SDT', filas: 2, actualizado: '2026-12-10T14:42:32.771Z' });
+});
+test('si el catálogo de SDT no se puede leer o viene vacío, se usa el catálogo importado', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso();
+  sp.listas.Catalogo_Productores = [{ id: '1', Especie: 'CEREZA', Productor: 'DEL CSV', Variedad: 'X', Activo: true }];
+  const spAgro = { listar: async () => { throw new Error('Error de SharePoint (403)'); } };
+  await descargarCatalogos({ db, sp, spAgro });
+  assert.deepEqual((await db.leerCatalogo('productores')).map(p => p.productor), ['DEL CSV']);
+  assert.equal((await db.leerCatalogo('productoresMeta')).origen, 'ARCHIVO');
+  await descargarCatalogos({ db, sp, spAgro: spFalso() });
+  assert.deepEqual((await db.leerCatalogo('productores')).map(p => p.productor), ['DEL CSV']);
+});
+test('sin conexión al leer el catálogo de SDT se corta la descarga (no se reemplaza por el importado)', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso(); const spAgro = spFalso(); spAgro.estado.sinConexion = true;
+  await assert.rejects(descargarCatalogos({ db, sp, spAgro }), { name: 'ErrorSinConexion' });
+});
+
+test('descarga los lotes recibidos que el robot deja desde SDT', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso();
+  const lote = { l: '500', f: '2026-12-17', h: '07:30', p: 'AGRICOLA DOS', e: 'CEREZAS', v: 'REGINA', b: 12, kg: 3600, csg: '9', g: '1', hid: null, cer: false, tr: '', fac: '', pr: true };
+  await sp.crear('RC_SDT', { Title: 'lotes-1', Valor: JSON.stringify([lote]) });
+  await sp.crear('RC_SDT', { Title: 'lotes-meta', Valor: JSON.stringify({ ok: true, ts: '2026-12-17T10:35:00+00:00', lotes: 1, aviso: '' }) });
+  await descargarCatalogos({ db, sp });
+  const lotes = await db.leerCatalogo('lotesSdt');
+  assert.deepEqual(lotes.map(l => [l.lote, l.productor, l.bins, l.enProceso]), [['500', 'AGRICOLA DOS', 12, true]]);
+  assert.equal((await db.leerCatalogo('lotesSdtMeta')).actualizado, '2026-12-17T10:35:00+00:00');
+});
+test('si la lista de lotes de SDT todavía no existe, el resto de los catálogos se descarga igual', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso();
+  const listar = sp.listar.bind(sp);
+  sp.listar = async (lista, ...resto) => { if (lista === 'RC_SDT') throw new Error('The specified list was not found'); return listar(lista, ...resto); };
+  await sp.crear('Roles', { Title: 'a', Correo: 'a@cylfruit.com', Rol: 'validador' });
+  await descargarCatalogos({ db, sp });
+  assert.deepEqual(await db.leerCatalogo('lotesSdt'), []);
+  assert.match((await db.leerCatalogo('lotesSdtMeta')).error, /not found/);
+  assert.equal((await db.leerCatalogo('roles')).length, 1);
+});
+test('sin señal al leer los lotes de SDT se conserva lo que ya estaba guardado', async () => {
+  const db = crearAlmacen('sync-' + (++n)); const sp = spFalso();
+  await db.guardarCatalogo('lotesSdt', [{ lote: '1' }]);
+  const listar = sp.listar.bind(sp);
+  sp.listar = async (lista, ...resto) => { if (lista === 'RC_SDT') { const e = new Error('Sin conexión'); e.name = 'ErrorSinConexion'; throw e; } return listar(lista, ...resto); };
+  await assert.rejects(descargarCatalogos({ db, sp }), { name: 'ErrorSinConexion' });
+  assert.deepEqual(await db.leerCatalogo('lotesSdt'), [{ lote: '1' }]);
 });

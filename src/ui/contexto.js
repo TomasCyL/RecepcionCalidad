@@ -5,12 +5,12 @@ import { registrarUso } from '../data/uso.js';
 import { TABLA_SEMILLA } from '../domain/clasificacion.js';
 
 export const ctx = {
-  usuario: null, db: null, sp: null, demo: false, listasListas: true,
-  cat: { defectos: defectosSemilla(), clasificacion: TABLA_SEMILLA, productores: [], roles: [], parametros: { tMin: null, tMax: null } },
+  usuario: null, db: null, sp: null, spAgro: null, demo: false, listasListas: true,
+  cat: { defectos: defectosSemilla(), clasificacion: TABLA_SEMILLA, productores: [], productoresMeta: null, lotesSdt: [], lotesSdtMeta: null, roles: [], parametros: { tMin: null, tMax: null } },
   ultimoSync: null,
 };
 
-export const deps = () => ({ db: ctx.db, sp: ctx.sp, versionApp: CONFIG.appVersion });
+export const deps = () => ({ db: ctx.db, sp: ctx.sp, spAgro: ctx.spAgro, versionApp: CONFIG.appVersion });
 
 export async function cargarCatalogosDeCache() {
   for (const nombre of Object.keys(ctx.cat)) {

@@ -145,3 +145,19 @@ select.mini { width: 3.2rem; }
   .planilla-cabeza div:last-child { text-align: center; }
   .lecturas-fila { grid-template-columns: repeat(3, 1fr); }
 }
+
+.valor-calculado { font-size: 1.6rem; color: var(--vino); font-variant-numeric: tabular-nums; }
+
+/* Lotes de SDT */
+.lista-lotes { margin: .8rem 0 1rem; }
+button.tarjeta.lote { width: 100%; font: inherit; text-align: left; cursor: pointer; min-height: 64px; }
+button.tarjeta.lote:active { background: var(--crema); }
+.buscador { width: 100%; font: inherit; padding: .7rem .9rem; border: 1px solid var(--borde); border-radius: var(--radio); min-height: 48px; }
+.ficha-sdt { background: var(--blanco); border: 1px solid var(--borde); border-left: 6px solid var(--dorado); border-radius: var(--radio); padding: 1rem; margin-bottom: 1rem; }
+.ficha-sdt-titulo { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: .8rem; }
+.ficha-sdt-titulo strong { font-size: 1.3rem; color: var(--vino); }
+.ficha-sdt-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .7rem 1rem; margin-bottom: 1rem; }
+.dato-sdt { display: flex; flex-direction: column; }
+.dato-sdt span { font-size: .82rem; color: var(--gris); }
+.dato-sdt strong { font-size: 1.05rem; }
+button.tarjeta.lote[hidden] { display: none; }

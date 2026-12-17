@@ -29,6 +29,7 @@ export async function pantallaInicio() {
   const puedeRegistrar = tieneRol(ctx.usuario, 'registrador');
 
   const nueva = especie => async () => {
+    if (ctx.cat.lotesSdt.some(l => l.especie === especie)) return ir(`#/nueva/${especie}`);
     const reg = ctx.db.nuevoRegistro(especie, ctx.usuario);
     await ctx.db.guardarRegistro(reg);
     await uso('NUEVO_REGISTRO', especie);

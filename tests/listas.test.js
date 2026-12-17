@@ -4,7 +4,7 @@ import { ESQUEMA, listasFaltantes, definicionLista } from '../src/data/listas.js
 import { aFilas } from '../src/data/mapeo.js';
 import { regCereza } from './fixtures.js';
 
-test('son doce listas', () => assert.equal(Object.keys(ESQUEMA).length, 12));
+test('son trece listas', () => assert.equal(Object.keys(ESQUEMA).length, 13));
 test('listasFaltantes', () => assert.deepEqual(listasFaltantes(Object.keys(ESQUEMA).slice(1)), [Object.keys(ESQUEMA)[0]]));
 test('listasFaltantes sin distinguir mayúsculas', () => assert.deepEqual(listasFaltantes(Object.keys(ESQUEMA).map(n => n.toUpperCase())), []));
 test('el esquema no incluye listas existentes', () => {

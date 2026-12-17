@@ -13,18 +13,19 @@ const SECCIONES_BASE = [
   { id: 'cierre', titulo: 'Cierre', obligatoria: true },
 ];
 
+export const VELOCIDADES_PROCESO = ['LENTO', 'NORMAL', 'RAPIDO'];
 export const PLANTA = 'Los Robles';
-export const SUB_ESPECIES_CAROZO = ['Nectarín', 'Durazno', 'Ciruela', 'Plumcot', 'Cherry plum'];
+export const SUB_ESPECIES_CAROZO = ['Nectarín', 'Durazno', 'Ciruela', 'Plumcot', 'Cherry plum', 'Damasco'];
 export const PULPAS = ['Amarilla', 'Blanca'];
 
 export const FORMULARIOS = {
   CEREZA: {
     especie: 'CEREZA', nombre: 'Cereza', codigo: 'CCA-RLR-001', version: '7',
-    calibres: ['PC', 'L', 'XL', 'J', '2J', '3J', '4J', '5J'],
+    calibres: ['PC', 'L', 'XL', 'J', '2J', '3J', '4J', '5J', '6J'],
     colores: ['Rojo (2)', 'Rojo caoba (3 - 3,3)', 'Caoba (3,5)', 'Caoba (3,8)', 'Caoba oscuro (4)', 'Negro (5)'],
     gruposLectura: {
       tipo: 'SS_POR_COLOR',
-      grupos: ['Dark dark (color 5)', 'Dark (color 3 - 3,5 - 4)', 'Light (color 2)'],
+      grupos: ['Dark dark (color 4 - 5)', 'Dark (color 3 - 3,5 - 3,8)', 'Light (color 2)'],
       lecturasPorGrupo: 10, puntos: ['SS'], extra: 'Firmeza',
     },
     cabecera: ['fecha', 'horaIngreso', 'lote', 'productor', 'variedad', 'bins', 'tPulpa'],
@@ -36,7 +37,7 @@ export const FORMULARIOS = {
         'Partidura de agua', 'Herida abierta', 'Pudrición parda', 'Pudrición negra', 'Daño de pájaro', 'Blando al tacto', 'Machucón',
         'Fruta blanda', 'Piel de lagarto', 'Partidura apical', 'Media luna', 'D. larvario', 'Otros']),
     ],
-    secciones: SECCIONES_BASE,
+    secciones: SECCIONES_BASE.filter(s => s.id !== 'controles'),
   },
   CAROZO: {
     especie: 'CAROZO', nombre: 'Carozo', codigo: 'CCA-RLR-020', version: '3', codigoPresiones: 'CCA-RLR-068', versionPresiones: '2',

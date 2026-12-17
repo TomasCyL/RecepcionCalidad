@@ -3,6 +3,8 @@ import { aFilas } from './mapeo.js';
 import { FORMULARIOS } from '../domain/formularios.js';
 import { TABLA_SEMILLA } from '../domain/clasificacion.js';
 import { leerNumero } from '../domain/numeros.js';
+import { desdeCatalogoAgricola } from '../domain/catalogo.js';
+import { desdeLotesSdt } from '../domain/lotes.js';
 
 const DETALLE = [['Recepciones_Calibres', 'calibres'], ['Recepciones_Color', 'colores'], ['Recepciones_Defectos', 'defectos'], ['Recepciones_Lecturas', 'lecturas']];
 const normLote = v => String(v ?? '').trim().toUpperCase();
@@ -62,7 +64,7 @@ export function defectosSemilla() {
   return Object.values(FORMULARIOS).flatMap(f => f.defectosSemilla.map(d => ({ id: null, especie: f.especie, tipo: d.tipo, nombre: d.nombre, activo: true })));
 }
 
-export async function descargarCatalogos({ db, sp }) {
+export async function descargarCatalogos({ db, sp, spAgro = null }) {
   const defectos = await sp.listar('Catalogo_Defectos');
   await db.guardarCatalogo('defectos', defectos.length
     ? defectos.map(d => ({ id: d.id, especie: d.Especie, tipo: d.Tipo, nombre: d.Defecto, activo: d.Activo !== false }))
@@ -71,9 +73,34 @@ export async function descargarCatalogos({ db, sp }) {
   const tablas = (await sp.listar('Tabla_Clasificacion')).filter(t => t.Vigente).sort((a, b) => b.Version - a.Version);
   await db.guardarCatalogo('clasificacion', tablas.length ? JSON.parse(tablas[0].Contenido) : TABLA_SEMILLA);
 
-  const productores = await sp.listar('Catalogo_Productores');
-  await db.guardarCatalogo('productores', productores.filter(p => p.Activo !== false)
-    .map(p => ({ especie: p.Especie, productor: p.Productor, variedad: p.Variedad, pulpa: p.Pulpa || null })));
+  // Productores y variedades: primero el catálogo de SDT que publica Producción Agrícola; si no está, el importado por archivo.
+  let productores = [];
+  let meta = null;
+  if (spAgro) {
+    try {
+      const filas = [];
+      let actualizado = null;
+      for (const item of await spAgro.listar('AG_Catalogo')) {
+        const titulo = String(item.Title || '');
+        if (!titulo.startsWith('catalogo-')) continue;
+        let valor;
+        try { valor = JSON.parse(item.Valor); } catch { continue; }
+        if (titulo === 'catalogo-meta') actualizado = valor?.ts || null;
+        else if (Array.isArray(valor)) filas.push(...valor);
+      }
+      productores = desdeCatalogoAgricola(filas);
+      if (productores.length) meta = { origen: 'SDT', filas: productores.length, actualizado };
+    } catch (e) {
+      if (e.name === 'ErrorSinConexion') throw e;
+    }
+  }
+  if (!productores.length) {
+    productores = (await sp.listar('Catalogo_Productores')).filter(p => p.Activo !== false)
+      .map(p => ({ especie: p.Especie, subEspecie: null, productor: p.Productor, variedad: p.Variedad, pulpa: p.Pulpa || null }));
+    meta = { origen: 'ARCHIVO', filas: productores.length, actualizado: null };
+  }
+  await db.guardarCatalogo('productores', productores);
+  await db.guardarCatalogo('productoresMeta', meta);
 
   const roles = await sp.listar('Roles');
   await db.guardarCatalogo('roles', roles.map(r => ({ id: r.id, correo: String(r.Correo || '').trim().toLowerCase(), rol: String(r.Rol || '').trim().toLowerCase() })));
@@ -81,6 +108,17 @@ export async function descargarCatalogos({ db, sp }) {
   const parametros = { tMin: null, tMax: null };
   for (const p of await sp.listar('RC_Parametros')) if (p.Clave in parametros) parametros[p.Clave] = leerNumero(p.Valor);
   await db.guardarCatalogo('parametros', parametros);
+
+  // Lotes recibidos en SDT (los deja el robot). Si la lista aún no existe, la app sigue con ingreso manual.
+  try {
+    const { lotes, meta: metaLotes } = desdeLotesSdt(await sp.listar('RC_SDT'));
+    await db.guardarCatalogo('lotesSdt', lotes);
+    await db.guardarCatalogo('lotesSdtMeta', metaLotes);
+  } catch (e) {
+    if (e.name === 'ErrorSinConexion') throw e;
+    await db.guardarCatalogo('lotesSdt', []);
+    await db.guardarCatalogo('lotesSdtMeta', { actualizado: null, lotes: 0, aviso: '', error: e.message });
+  }
 
   const recepciones = await sp.listar('Recepciones', {}, ['IdLocal', 'Lote', 'Especie']);
   await db.guardarCatalogo('lotes', recepciones.map(r => ({ idLocal: r.IdLocal, lote: r.Lote, especie: r.Especie })));

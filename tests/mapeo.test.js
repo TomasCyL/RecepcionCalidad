@@ -38,3 +38,7 @@ test('la cabecera lleva planta, totales calculados y nota', () => {
   assert.equal(c.FactorDecisivo, 'Sólidos solubles'); assert.equal(c.VersionTabla, 1); assert.equal(c.VersionApp, '1.0.0');
   assert.equal(c.Pulpa, 'Amarilla'); assert.equal(c.SubEspecie, 'Nectarín');
 });
+test('la columna Exportable lleva el valor calculado', () => {
+  const r = regCarozo(); r.cierre.exportable = null;
+  assert.equal(aFilas(r).cabecera.Exportable, 79.5);
+});

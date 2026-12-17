@@ -26,15 +26,15 @@ export const regCereza = () => ({
     { id: 'd14', tipo: 'CONDICION', nombre: 'D. larvario', frutos: 6 },
   ],
   lecturas: [
-    ...lect('Dark dark (color 5)', 'SS', [20.2, 19.4, 18.4, 19.4, 17.8, 18, 18.6, 19.6, 18.4, 20]),
-    ...lect('Dark (color 3 - 3,5 - 4)', 'SS', [16.8, 15.4, 16, 16.2, 15.8, 17.2, 16.4, 17, 15.2, 16]),
+    ...lect('Dark dark (color 4 - 5)', 'SS', [20.2, 19.4, 18.4, 19.4, 17.8, 18, 18.6, 19.6, 18.4, 20]),
+    ...lect('Dark (color 3 - 3,5 - 3,8)', 'SS', [16.8, 15.4, 16, 16.2, 15.8, 17.2, 16.4, 17, 15.2, 16]),
     ...lect('Light (color 2)', 'SS', [13.8, 14, 14.6, 16, 14.2, 15.4, 14, 14.6, 14, 15]),
-    { grupo: 'Dark dark (color 5)', punto: 'Firmeza', fruto: 1, valor: 430 },
-    { grupo: 'Dark (color 3 - 3,5 - 4)', punto: 'Firmeza', fruto: 1, valor: 388 },
+    { grupo: 'Dark dark (color 4 - 5)', punto: 'Firmeza', fruto: 1, valor: 430 },
+    { grupo: 'Dark (color 3 - 3,5 - 3,8)', punto: 'Firmeza', fruto: 1, valor: 388 },
     { grupo: 'Light (color 2)', punto: 'Firmeza', fruto: 1, valor: 322 },
   ],
   controles: { hidrocoolerCampo: false, esponjasMojadas: true, danoLarvario: true, polilla: null },
-  cierre: { exportable: 60.5, velocidadProceso: null, observacion: 'Partidura apical', instrumentos: ['cca-ref-012', 'cca-fpr-151'] },
+  cierre: { exportable: 59.5, velocidadProceso: null, observacion: 'Partidura apical', instrumentos: ['cca-ref-012', 'cca-fpr-151'] },
   nota: null, creadoPor: 'calidad@cylfruit.com', creadoEl: '2026-12-09T14:20:00.000Z', actualizadoEl: '2026-12-09T14:40:00.000Z', sync: 'LOCAL',
 });
 
@@ -69,6 +69,6 @@ export const regCarozo = () => ({
     ...lect('Chico', 'Punta', [12, 12, 13.5, 11, 10.5]), ...lect('Chico', 'SS', [9.2, 7.6, 8.6, 11, 10.2]),
   ],
   controles: { hidrocoolerCampo: null, esponjasMojadas: null, danoLarvario: null, polilla: false },
-  cierre: { exportable: 80, velocidadProceso: null, observacion: '', instrumentos: ['cca-007', 'cca-008'] },
+  cierre: { exportable: 79.5, velocidadProceso: null, observacion: '', instrumentos: ['cca-007', 'cca-008'] },
   nota: null, creadoPor: 'calidad@cylfruit.com', creadoEl: '2026-12-09T15:00:00.000Z', actualizadoEl: '2026-12-09T15:30:00.000Z', sync: 'LOCAL',
 });

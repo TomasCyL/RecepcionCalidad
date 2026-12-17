@@ -2,7 +2,7 @@
 import { h } from './dom.js';
 import { pct, num } from './campos.js';
 import { FORMULARIOS, PLANTA } from '../domain/formularios.js';
-import { porcentaje, sumaFrutos, totalesDefectos, promediosLecturas } from '../domain/calculos.js';
+import { porcentaje, sumaFrutos, totalesDefectos, promediosLecturas, exportableCalculado } from '../domain/calculos.js';
 import { NOTAS } from '../domain/clasificacion.js';
 
 const dato = (etiqueta, valor) => h('div', { class: 'dato' }, h('span', {}, etiqueta), h('strong', {}, valor === null || valor === undefined || valor === '' ? '—' : String(valor)));
@@ -84,9 +84,8 @@ export function vistaRegistro(reg, { historial = [] } = {}) {
       h('section', {}, h('h3', {}, 'Defectos de condición'), tablaDefectos('Defecto', reg.defectos.filter(d => d.tipo === 'CONDICION'), reg.totalMuestra, tot.condicion))),
     h('section', { class: 'datos' },
       dato('Total defectos calidad + condición', pct(tot.total.pct)),
-      dato(reg.especie === 'CEREZA' ? '% exportable' : 'Estimado exportable', reg.cierre.exportable === null ? null : pct(reg.cierre.exportable)),
-      reg.especie === 'CEREZA' ? [dato('Hidrocooler de campo', siNoTexto(reg.controles.hidrocoolerCampo)), dato('Esponjas mojadas', siNoTexto(reg.controles.esponjasMojadas)),
-        dato('Daño larvario', siNoTexto(reg.controles.danoLarvario)), dato('Velocidad de proceso', reg.cierre.velocidadProceso)]
+      dato(reg.especie === 'CEREZA' ? '% exportable' : 'Estimado exportable', exportableCalculado(reg) === null ? null : pct(exportableCalculado(reg))),
+      reg.especie === 'CEREZA' ? dato('Velocidad de proceso', reg.cierre.velocidadProceso)
         : dato('Presencia de polilla', siNoTexto(reg.controles.polilla)),
       dato('Instrumentos', (reg.cierre.instrumentos || []).join(', '))),
     h('section', {}, h('h3', {}, 'Observación'), h('p', {}, reg.cierre.observacion || '—')),

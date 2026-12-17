@@ -1,5 +1,5 @@
 // Nota de clasificación de la recepción: tramos por factor, agrupación de defectos y nota final.
-import { porcentaje, ssPromedioGeneral } from './calculos.js';
+import { porcentaje, ssPromedioGeneral, exportableCalculado } from './calculos.js';
 import { formatoNumero } from './numeros.js';
 
 export const NOTAS = {
@@ -73,7 +73,7 @@ export const TABLA_SEMILLA = {
 
 export function valorFactor(reg, g) {
   if (g.origen === 'SS') return ssPromedioGeneral(reg);
-  if (g.origen === 'EXPORTABLE') return esNumero(reg.cierre?.exportable) ? reg.cierre.exportable : null;
+  if (g.origen === 'EXPORTABLE') return exportableCalculado(reg);
   const frutos = (reg.defectos || []).filter(d => g.defectos.includes(d.nombre)).reduce((s, d) => s + (esNumero(d.frutos) ? d.frutos : 0), 0);
   return porcentaje(frutos, reg.totalMuestra);
 }

@@ -4,9 +4,11 @@ import { h, montar, ir } from './dom.js';
 import { encabezado, franjaDemo } from './marco.js';
 import { campo, entradaNumero, entradaTexto, selector, opciones, siNo, pct, num } from './campos.js';
 import { elegirDefecto, conteoUsoLocal } from './defectos.js';
-import { FORMULARIOS, SUB_ESPECIES_CAROZO, PULPAS } from '../domain/formularios.js';
-import { porcentaje, sumaFrutos, totalesDefectos, promediosLecturas } from '../domain/calculos.js';
+import { FORMULARIOS, SUB_ESPECIES_CAROZO, PULPAS, VELOCIDADES_PROCESO } from '../domain/formularios.js';
+import { porcentaje, sumaFrutos, totalesDefectos, promediosLecturas, exportableCalculado, precalibrePct } from '../domain/calculos.js';
 import { puedeEditar } from '../domain/estados.js';
+import { buscarLote, aplicarLote, soltarLote } from '../domain/lotes.js';
+import { formatoNumero } from '../domain/numeros.js';
 
 const tituloSeccion = (s, especie) => (s.id === 'lecturas' && especie === 'CAROZO' ? 'Presiones y sólidos solubles' : s.titulo);
 
@@ -46,17 +48,66 @@ const SECCIONES = {
   cabecera({ reg, f, guardar, repintar }) {
     const cab = reg.cabecera;
     const poner = clave => v => { cab[clave] = v; guardar(); };
-    const catalogo = ctx.cat.productores.filter(p => p.especie === reg.especie);
+    // En carozo, si el catálogo trae la especie de cada variedad, se filtra por la especie elegida.
+    const catalogo = ctx.cat.productores.filter(p => p.especie === reg.especie && (!p.subEspecie || !cab.subEspecie || p.subEspecie === cab.subEspecie));
     const productores = [...new Set(catalogo.map(p => p.productor))].sort((a, b) => a.localeCompare(b, 'es'));
     const variedades = [...new Set(catalogo.filter(p => p.productor === cab.productor).map(p => p.variedad))].sort((a, b) => a.localeCompare(b, 'es'));
     const conCatalogo = catalogo.length > 0;
     const esNectarin = cab.subEspecie === 'Nectarín';
+    const leido = ctx.cat.lotesSdtMeta?.actualizado || null;
+    const hayLotes = ctx.cat.lotesSdt.length > 0;
+
+    // Registro abierto desde un lote de SDT: esos datos no se digitan. Si SDT cambió (más bins, otro estado), se actualizan solos.
+    if (reg.sdt) {
+      const vigente = buscarLote(ctx.cat.lotesSdt, reg.especie, reg.sdt.lote);
+      if (vigente) {
+        const antes = JSON.stringify([cab, reg.sdt]);
+        aplicarLote(reg, vigente, leido);
+        if (JSON.stringify([cab, reg.sdt]) !== antes) guardar();
+      }
+      const dato = (etiqueta, valor) => h('div', { class: 'dato-sdt' }, h('span', {}, etiqueta), h('strong', {}, valor || '—'));
+      return h('div', {},
+        h('section', { class: 'ficha-sdt', 'aria-label': 'Datos del lote en SDT' },
+          h('div', { class: 'ficha-sdt-titulo' }, h('strong', {}, `Lote ${cab.lote}`), h('span', { class: 'chip' }, reg.sdt.estado),
+            h('span', { class: 'ayuda' }, vigente ? 'Datos tomados de SDT' : 'Datos tomados de SDT (el lote ya no está en la lista reciente)')),
+          h('div', { class: 'ficha-sdt-datos' },
+            dato('Productor', cab.productor), dato('Especie', cab.subEspecie || f.nombre), dato('Variedad', cab.variedad),
+            dato(reg.especie === 'CEREZA' ? 'Bins o totes' : 'Bins', cab.bins === null ? null : formatoNumero(cab.bins, 0)),
+            dato('Kilos', reg.sdt.kilos === null ? null : formatoNumero(reg.sdt.kilos, 0)), dato('Fecha', cab.fecha?.split('-').reverse().join('-')),
+            dato('Hora de ingreso', cab.horaIngreso), dato('CSG', reg.sdt.csg), dato('Guía', reg.sdt.guia)),
+          h('button', { class: 'btn chico', onclick: () => { soltarLote(reg); guardar(); repintar(); } }, 'Los datos no corresponden: corregir a mano')),
+        h('div', { class: 'grilla-campos' },
+          esNectarin ? campo('Color de pulpa', opciones({ valor: cab.pulpa, lista: PULPAS.map(p => [p, p]), alCambiar: poner('pulpa'), etiqueta: 'Color de pulpa' })) : null,
+          !cab.horaIngreso && f.cabecera.includes('horaIngreso') ? campo('Hora de ingreso', entradaTexto({ valor: cab.horaIngreso, tipo: 'time', alCambiar: poner('horaIngreso'), etiqueta: 'Hora de ingreso' })) : null,
+          f.cabecera.includes('numPlanilla') ? campo('N° de planilla', entradaNumero({ valor: cab.numPlanilla, entero: true, alCambiar: poner('numPlanilla'), etiqueta: 'N° de planilla' })) : null,
+          campo('Temperatura de pulpa (°C)', entradaNumero({ valor: cab.tPulpa, alCambiar: poner('tPulpa'), etiqueta: 'Temperatura de pulpa' }))));
+    }
+
+    // El número se guarda mientras se escribe; recién al terminar (salir del campo o Enter) se busca en SDT,
+    // para no completar con un lote más corto a medio digitar.
+    const entradaLote = h('input', { type: 'text', inputmode: 'numeric', value: cab.lote ?? '', autocomplete: 'off', 'aria-label': 'Lote',
+      oninput: () => { cab.lote = entradaLote.value.trim(); guardar(); },
+      onchange: () => {
+        const encontrado = buscarLote(ctx.cat.lotesSdt, reg.especie, cab.lote);
+        if (encontrado) aplicarLote(reg, encontrado, leido);
+        guardar();
+        if (encontrado || hayLotes) repintar();
+      } });
+    const ayudaLote = hayLotes && cab.lote && !buscarLote(ctx.cat.lotesSdt, reg.especie, cab.lote) ? 'Este lote no aparece entre los recibidos en SDT. Revisa el número.' : null;
     return h('div', { class: 'grilla-campos' },
       campo('Fecha', entradaTexto({ valor: cab.fecha, tipo: 'date', alCambiar: poner('fecha'), etiqueta: 'Fecha' })),
       f.cabecera.includes('horaIngreso') ? campo('Hora de ingreso', entradaTexto({ valor: cab.horaIngreso, tipo: 'time', alCambiar: poner('horaIngreso'), etiqueta: 'Hora de ingreso' })) : null,
-      campo('N° de lote', entradaTexto({ valor: cab.lote, alCambiar: v => poner('lote')(v.trim()), etiqueta: 'Lote' })),
+      campo('N° de lote', entradaLote, ayudaLote),
       f.cabecera.includes('subEspecie') ? campo('Especie', selector({ valor: cab.subEspecie, opciones: SUB_ESPECIES_CAROZO, etiqueta: 'Especie',
-        alCambiar: v => { cab.subEspecie = v; if (v !== 'Nectarín') cab.pulpa = null; guardar(); repintar(); } })) : null,
+        alCambiar: v => {
+          cab.subEspecie = v; if (v !== 'Nectarín') cab.pulpa = null;
+          const sirve = p => p.especie === reg.especie && (!p.subEspecie || !v || p.subEspecie === v);
+          if (ctx.cat.productores.some(p => p.especie === reg.especie) && !ctx.cat.productores.some(p => sirve(p) && p.productor === cab.productor && p.variedad === cab.variedad)) {
+            cab.variedad = '';
+            if (!ctx.cat.productores.some(p => sirve(p) && p.productor === cab.productor)) cab.productor = '';
+          }
+          guardar(); repintar();
+        } })) : null,
       conCatalogo
         ? campo('Productor', selector({ valor: cab.productor, opciones: productores, etiqueta: 'Productor',
           alCambiar: v => { cab.productor = v || ''; cab.variedad = ''; guardar(); repintar(); } }))
@@ -67,6 +118,7 @@ const SECCIONES = {
             cab.variedad = v || '';
             const fila = catalogo.find(p => p.productor === cab.productor && p.variedad === v);
             if (fila?.pulpa && esNectarin) cab.pulpa = fila.pulpa;
+            if (fila?.subEspecie && !cab.subEspecie && f.cabecera.includes('subEspecie')) cab.subEspecie = fila.subEspecie;
             guardar(); repintar();
           } }))
         : campo('Variedad', entradaTexto({ valor: cab.variedad, alCambiar: poner('variedad'), etiqueta: 'Variedad' })),
@@ -145,7 +197,7 @@ const SECCIONES = {
     }
     const nodo = h('div', {},
       conmutadorNoAplica(noAplica, v => { reg.lecturas = v ? 'NO_APLICA' : null; guardar(); repintar(); }),
-      noAplica ? null : h('p', { class: 'ayuda' }, 'Si un grupo no tiene fruta, déjalo completamente vacío.'),
+      noAplica ? null : h('p', { class: 'ayuda' }, reg.especie === 'CEREZA' ? 'Hasta 10 lecturas por grupo: llena las que tengas. Si un grupo no tiene fruta, déjalo vacío.' : 'Si un grupo no tiene fruta, déjalo completamente vacío.'),
       contenido);
     refrescar();
     return nodo;
@@ -162,6 +214,7 @@ const SECCIONES = {
         subtotal.textContent = `${t.frutos} frutos · ${pct(t.pct)}`;
         for (const [d, el] of celdas) el.textContent = pct(porcentaje(d.frutos, reg.totalMuestra));
         totalGeneral.textContent = pct(totalesDefectos(reg).total.pct);
+        exportableDef.textContent = pct(exportableCalculado(reg));
       };
       refrescos.push(refrescar);
       return h('fieldset', { class: 'bloque' }, h('legend', {}, titulo),
@@ -186,11 +239,12 @@ const SECCIONES = {
     };
     const refrescos = [];
     const totalGeneral = h('strong', {}, '');
+    const exportableDef = h('strong', {}, '');
     const nodo = h('div', {},
       reg.totalMuestra ? null : h('p', { class: 'alerta' }, 'Falta el total de la muestra (sección Calibres): sin eso no se pueden calcular los porcentajes.'),
       h('p', { class: 'ayuda' }, 'Agrega solo los defectos que tiene la fruta. Los que no agregues quedan en cero.'),
       bloque('CALIDAD', 'Defectos de calidad'), bloque('CONDICION', 'Defectos de condición'),
-      h('p', { class: 'total-linea' }, 'Total defectos calidad + condición: ', totalGeneral));
+      h('p', { class: 'total-linea' }, 'Total defectos calidad + condición: ', totalGeneral, ' · Precalibre: ', h('strong', {}, pct(precalibrePct(reg))), ' · Exportable: ', exportableDef));
     refrescos.forEach(r => r());
     return nodo;
   },
@@ -198,19 +252,17 @@ const SECCIONES = {
   controles({ reg, guardar }) {
     const c = reg.controles;
     const poner = clave => v => { c[clave] = v; guardar(); };
-    return h('div', { class: 'grilla-campos' }, reg.especie === 'CEREZA' ? [
-      campo('Hidrocooler de campo', siNo(c.hidrocoolerCampo, poner('hidrocoolerCampo'), 'Hidrocooler de campo')),
-      campo('Esponjas mojadas', siNo(c.esponjasMojadas, poner('esponjasMojadas'), 'Esponjas mojadas')),
-      campo('Presencia de daño larvario', siNo(c.danoLarvario, poner('danoLarvario'), 'Presencia de daño larvario')),
-    ] : campo('Presencia de polilla', siNo(c.polilla, poner('polilla'), 'Presencia de polilla')));
+    return h('div', { class: 'grilla-campos' }, campo('Presencia de polilla', siNo(c.polilla, poner('polilla'), 'Presencia de polilla')));
   },
 
   cierre({ reg, guardar }) {
     const c = reg.cierre;
     const poner = clave => v => { c[clave] = v; guardar(); };
     return h('div', { class: 'grilla-campos' },
-      campo(reg.especie === 'CEREZA' ? '% exportable' : 'Estimado exportable (%)', entradaNumero({ valor: c.exportable, alCambiar: poner('exportable'), etiqueta: 'Exportable' })),
-      reg.especie === 'CEREZA' ? campo('Velocidad de proceso', entradaTexto({ valor: c.velocidadProceso, alCambiar: v => poner('velocidadProceso')(v || null), etiqueta: 'Velocidad de proceso' })) : null,
+      h('div', { class: 'campo' }, h('span', {}, reg.especie === 'CEREZA' ? '% exportable' : 'Estimado exportable'),
+        h('strong', { class: 'valor-calculado' }, pct(exportableCalculado(reg))),
+        h('small', {}, `Se calcula solo: 100 % − defectos ${pct(totalesDefectos(reg).total.pct)} − precalibre ${pct(precalibrePct(reg))}.`)),
+      reg.especie === 'CEREZA' ? campo('Velocidad de proceso', selector({ valor: c.velocidadProceso, opciones: VELOCIDADES_PROCESO, alCambiar: v => poner('velocidadProceso')(v || null), etiqueta: 'Velocidad de proceso' })) : null,
       campo('Instrumentos de medición', entradaTexto({ valor: (c.instrumentos || []).join(', '), etiqueta: 'Instrumentos',
         alCambiar: v => poner('instrumentos')(v.split(',').map(x => x.trim()).filter(Boolean)) }), 'Códigos separados por coma.'),
       h('label', { class: 'campo ancho' }, h('span', {}, 'Observación'),
