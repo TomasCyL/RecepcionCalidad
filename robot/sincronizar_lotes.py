@@ -235,6 +235,8 @@ def main():
         salida = {f'lotes-{n + 1}': t for n, t in enumerate(trozos)}
         salida['lotes-meta'] = json.dumps({'ok': True, 'ts': ahora, 'lotes': len(lotes), 'filasSdt': len(filas), 'trozos': len(trozos),
                                            'aviso': aviso, 'columnas': sorted(filas[0].keys()) if filas else []}, ensure_ascii=False)
+        print(f'SDT leído: {len(filas)} filas, {len(lotes)} lotes de cereza y carozo en la ventana, {len(en_proceso)} lotes con ingreso a proceso. {aviso}')
+        print('Columnas del informe: ' + ', '.join(sorted(filas[0].keys()) if filas else []))
         publicar(salida)
         print(f'Publicados {len(lotes)} lotes ({len(filas)} filas de SDT) en {len(trozos)} ítem(s). {aviso}')
     except Exception as e:
