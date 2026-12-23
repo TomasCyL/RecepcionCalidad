@@ -18,8 +18,10 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 # ---- Ajustes ----
-SP_SITIO = 'https://cylfruit.sharepoint.com/sites/ControlCalidadCL'
-LISTA = 'RC_SDT'
+# Sitio ControlCalidadCL y lista RC_SDT por su identificador: así el robot funciona con permiso sobre el sitio
+# (Sites.Selected) o solo sobre la lista (Lists.SelectedOperations.Selected), sin tener que buscar el sitio.
+SITIO_ID = 'cylfruit.sharepoint.com,d70d87c5-47c3-4177-9b32-1f57bbd697ba,777beaf9-1ac6-4fb4-b690-c96aacc31723'
+LISTA_ID = 'bd2590e4-5677-4c26-8cca-ace909e51bcf'
 SDT_BASE = 'https://apicloudfruit.cylfruit.com/produccion/cb/CB_GenerarDataReportes'
 RECEPCION_URL = SDT_BASE + '/InformeRecepcionFrutaProceso/1/%20/%20/%20/json/10125/0'
 PROCESO_URL = SDT_BASE + '/InformeIngresoLoteAProceso/1/%20/%20/%20/json/10125/0'
@@ -194,9 +196,7 @@ def publicar(textos_por_titulo):
     """Escribe cada título como un ítem {Title, Valor}; borra los ítems lotes-N que sobren."""
     graph = 'https://graph.microsoft.com/v1.0'
     cab = {'Authorization': 'Bearer ' + token_graph()}
-    sitio = urllib.parse.urlparse(SP_SITIO)
-    id_sitio = http_json(f'{graph}/sites/{sitio.netloc}:{sitio.path}?$select=id', cabeceras=cab)['id']
-    items = f'{graph}/sites/{id_sitio}/lists/{urllib.parse.quote(LISTA)}/items'
+    items = f'{graph}/sites/{SITIO_ID}/lists/{LISTA_ID}/items'
     existentes = {i['fields'].get('Title'): i['id']
                   for i in http_json(items + '?$expand=fields($select=Title)&$top=999', cabeceras=cab).get('value', [])}
     for titulo, valor in textos_por_titulo.items():
