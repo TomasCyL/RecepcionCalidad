@@ -3,16 +3,13 @@ name: Sincronizar SDT
 # Lee de SDT los lotes recibidos y los deja en la lista RC_SDT de SharePoint para la app Recepción Calidad.
 # Corre solo cada cinco minutos y también a pedido (Actions > Sincronizar SDT > Run workflow).
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
-  id-token: write      # credencial federada con Entra (sin secreto de cliente)
   contents: read
 
 concurrency:
-  group: sincronizar-sdt
+  group: medicion-sdt
   cancel-in-progress: false
 
 jobs:
@@ -26,10 +23,8 @@ jobs:
           python-version: '3.12'
       - name: Pruebas del robot
         run: python -m unittest discover -s robot -p 'test_*.py'
-      - name: Leer SDT y publicar lotes
+      - name: Medir SDT (no publica nada)
         env:
           SDT_USUARIO: ${{ secrets.SDT_USUARIO }}
           SDT_CLAVE: ${{ secrets.SDT_CLAVE }}
-          GRAPH_TENANT_ID: 5946134b-9789-4d13-86c4-e01684301b6a
-          GRAPH_CLIENT_ID: 5f1a4569-72a5-4eaa-ba0f-2d9e7eaab96c
-        run: python robot/sincronizar_lotes.py
+        run: python robot/medir_sdt.py
