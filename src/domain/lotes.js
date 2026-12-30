@@ -17,6 +17,13 @@ function traducir(c) {
     hidro: typeof c.hid === 'boolean' ? c.hid : null, cerrado: c.cer === true, enProceso: c.pr === true, tipoRecepcion: String(c.tr ?? ''), planta: String(c.fac ?? '') };
 }
 
+// La app es solo para la planta Los Robles: si SDT informa la planta, se dejan solo esos lotes.
+function soloPlanta(lotes) {
+  const planta = sinTildes(PLANTA).toUpperCase();
+  const dePlanta = lotes.filter(l => sinTildes(l.planta).toUpperCase().includes(planta));
+  return dePlanta.length ? dePlanta : lotes;
+}
+
 // items: filas { Title, Valor } de la lista RC_SDT.
 export function desdeLotesSdt(items) {
   let lotes = [];
@@ -32,17 +39,74 @@ export function desdeLotesSdt(items) {
     else if (titulo === 'lotes-error') error = valor;
     else if (Array.isArray(valor)) lotes.push(...valor.map(traducir).filter(Boolean));
   }
-  // La app es solo para la planta Los Robles: si SDT informa la planta, se dejan solo esos lotes.
-  const planta = sinTildes(PLANTA).toUpperCase();
-  const dePlanta = lotes.filter(l => sinTildes(l.planta).toUpperCase().includes(planta));
-  if (dePlanta.length) lotes = dePlanta;
+  lotes = soloPlanta(lotes);
   const actualizado = meta?.ts || null;
   const errorVigente = error?.error && (!actualizado || String(error.ts) > actualizado) ? String(error.error) : null;
   return { lotes, meta: { actualizado, lotes: lotes.length, aviso: String(meta?.aviso || ''), error: errorVigente } };
 }
 
+const DIAS_ATRAS = 3;            // los mismos días que publica el robot
+const fechaIso = v => {
+  const s = String(v ?? '').trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const local = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  return local ? `${local[3]}-${local[2]}-${local[1]}` : null;
+};
+const horaCorta = v => { const m = String(v ?? '').match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+const diaChile = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+// filas: informe «Existencia Lote» de SDT, una fila por bin. Deja un registro por lote recibido, el más reciente primero.
+export function desdeExistenciaSdt(filas, ahora = new Date()) {
+  const hasta = diaChile(ahora);
+  const desde = diaChile(new Date(ahora.getTime() - DIAS_ATRAS * 86400000));
+  const lotes = new Map();
+  for (const f of filas || []) {
+    if (norm(f?.OrigenLote) !== 'RECEPCION') continue;        // fuera comercial, desecho y precalibre que salen del packing
+    const lote = String(f.Lote ?? '').trim();
+    const fecha = fechaIso(f.Fecha);
+    if (!lote || !fecha || fecha < desde || fecha > hasta) continue;
+    const hora = horaCorta(f.HoraRececepcion ?? f.HoraRecepcion);
+    let l = lotes.get(lote);
+    if (!l) {
+      const hidro = norm(f.ConHidro);
+      l = { l: lote, f: fecha, h: hora, p: f.NomProductor, e: f.NomEspecie, v: f.NomVariedad, b: 0, kg: 0, csg: f.CSG, g: f.GuiaSII,
+        hid: hidro ? ['SI', 'SÍ', 'S', '1', 'TRUE'].includes(hidro) : null, fac: f.NomFacilitie, vistos: new Set() };
+      lotes.set(lote, l);
+    }
+    if (hora && (!l.h || hora < l.h)) l.h = hora;
+    const bin = String(f.CorrelativoBin ?? '').trim() || `fila-${l.vistos.size}`;
+    if (l.vistos.has(bin)) continue;
+    l.vistos.add(bin);
+    l.b += 1;
+    l.kg = Math.round((l.kg + (Number(f.KilosBin) || 0)) * 10) / 10;
+  }
+  // Este informe no dice si la recepción está cerrada: queda sin dato en vez de suponerlo.
+  return soloPlanta([...lotes.values()].map(l => traducir(l)).filter(Boolean).map(l => ({ ...l, cerrado: null })))
+    .sort((a, b) => `${b.fecha} ${b.hora || ''} ${b.lote}`.localeCompare(`${a.fecha} ${a.hora || ''} ${a.lote}`));
+}
+
+// Junta lo que publicó el robot con la última lectura a pedido. Manda la lectura más nueva; la otra solo completa.
+export function combinarLotes(robot, pedido) {
+  if (!pedido?.meta?.actualizado) return robot;
+  const instante = m => (m?.actualizado ? new Date(m.actualizado).getTime() : 0);
+  if (instante(robot.meta) >= instante(pedido.meta)) return robot;
+  const delRobot = new Map(robot.lotes.map(l => [norm(l.lote), l]));
+  const lotes = pedido.lotes.map(l => {
+    const r = delRobot.get(norm(l.lote));
+    delRobot.delete(norm(l.lote));
+    // Si parte del lote ya entró a proceso, la existencia trae menos bins que los recibidos: se conservan los recibidos.
+    return r && (r.bins ?? 0) > (l.bins ?? 0) ? { ...l, bins: r.bins, kilos: r.kilos, enProceso: true } : l;
+  });
+  // Lo que estaba en el robot y ya no está en existencia salió de cámara hacia el proceso.
+  const desde = diaChile(new Date(instante(pedido.meta) - DIAS_ATRAS * 86400000));
+  for (const l of delRobot.values()) if (l.fecha && l.fecha >= desde) lotes.push({ ...l, enProceso: true });
+  return { lotes, meta: { ...pedido.meta, lotes: lotes.length } };
+}
+
 export function estadoLote(l) {
   if (l.enProceso) return 'A proceso';
+  if (l.cerrado === null) return 'Recibido';
   return l.cerrado ? 'Recepcionado' : 'En pesaje';
 }
 

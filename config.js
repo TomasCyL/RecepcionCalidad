@@ -5,6 +5,6 @@ export const CONFIG = {
   siteHostname: 'cylfruit.sharepoint.com',            // por ejemplo: cylfruit.sharepoint.com
   sitePath: '/sites/ControlCalidadCL',
   catalogoSdtSitePath: '/sites/ProduccinAgrcola',   // sitio donde Producción Agrícola publica el catálogo de SDT (lista AG_Catalogo)
-  appVersion: '1.0.9',
+  appVersion: '1.1.0',
   scopes: ['Sites.ReadWrite.All', 'User.Read'],
 };

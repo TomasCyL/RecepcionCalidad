@@ -2,11 +2,13 @@
 import { CONFIG } from '../../config.js';
 import { sincronizar, descargarCatalogos, refrescarMisRegistros, defectosSemilla } from '../data/sync.js';
 import { registrarUso } from '../data/uso.js';
+import { leerLotesSdt } from '../data/sdt.js';
+import { combinarLotes } from '../domain/lotes.js';
 import { TABLA_SEMILLA } from '../domain/clasificacion.js';
 
 export const ctx = {
   usuario: null, db: null, sp: null, spAgro: null, demo: false, listasListas: true,
-  cat: { defectos: defectosSemilla(), clasificacion: TABLA_SEMILLA, productores: [], productoresMeta: null, lotesSdt: [], lotesSdtMeta: null, roles: [], parametros: { tMin: null, tMax: null } },
+  cat: { defectos: defectosSemilla(), clasificacion: TABLA_SEMILLA, productores: [], productoresMeta: null, lotesSdt: [], lotesSdtMeta: null, lotesPedidos: null, roles: [], parametros: { tMin: null, tMax: null } },
   ultimoSync: null,
 };
 
@@ -17,6 +19,9 @@ export async function cargarCatalogosDeCache() {
     const datos = await ctx.db.leerCatalogo(nombre);
     if (datos) ctx.cat[nombre] = datos;
   }
+  const { lotes, meta } = combinarLotes({ lotes: ctx.cat.lotesSdt, meta: ctx.cat.lotesSdtMeta }, ctx.cat.lotesPedidos);
+  ctx.cat.lotesSdt = lotes;
+  ctx.cat.lotesSdtMeta = meta;
 }
 
 export function asignarRoles() {
@@ -42,6 +47,16 @@ export async function sincronizarTodo() {
   asignarRoles();
   ctx.ultimoSync = resultado;
   return resultado;
+}
+
+// Lee SDT en el momento y deja los lotes disponibles en toda la app (y guardados por si se corta la señal).
+export async function traerLotesSdt() {
+  const inicio = Date.now();
+  const leido = await leerLotesSdt();
+  await ctx.db.guardarCatalogo('lotesPedidos', leido);
+  await cargarCatalogosDeCache();
+  await uso('LEER_SDT', `${leido.lotes.length} lotes en ${Math.round((Date.now() - inicio) / 1000)} s`);
+  return leido;
 }
 
 export const uso = (accion, detalle = '') => registrarUso(accion, detalle, { db: ctx.db, usuario: ctx.usuario, versionApp: CONFIG.appVersion });

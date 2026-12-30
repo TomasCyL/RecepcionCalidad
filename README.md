@@ -49,7 +49,17 @@ Desde la versión 1.0.8 la app ofrece los lotes recibidos en SDT: al elegir uno,
 
 - `robot/sincronizar_lotes.py` lee de SDT el informe de recepción de fruta a proceso (y el de ingreso a proceso) y deja los lotes de los últimos tres días en la lista `RC_SDT` del sitio ControlCalidadCL, en ítems `lotes-1`, `lotes-2`… y `lotes-meta`.
 - `.github/workflows/sincronizar-sdt.yml` lo corre solo cada cinco minutos y también a pedido (Actions > Sincronizar SDT > Run workflow).
-- Estado del lote: «En pesaje» (recepción abierta), «Recepcionado» (recepción cerrada), «A proceso» (el lote figura en el ingreso a proceso).
+- GitHub no asegura ese horario (puede pasar horas sin correr). Por eso, desde la versión 1.1.0 la app lee SDT a pedido, ver más abajo.
+- Estado del lote: «En pesaje» (recepción abierta), «Recepcionado» (recepción cerrada), «Recibido» (leído a pedido: ese informe no dice si la recepción está cerrada), «A proceso» (el lote ya salió hacia el proceso).
+
+### Lectura a pedido (versión 1.1.0)
+
+En «Elige el lote», el botón **Traer lotes de SDT ahora** consulta SDT directo desde la app (informe Existencia Lote, solo origen Recepción, últimos tres días). También se lee sola al entrar a esa pantalla, si ya se entró a SDT.
+
+- Quien registra entra con su usuario de SDT una vez por apertura de la app. La clave queda solo en memoria: no se guarda en el equipo, en SharePoint ni en este repositorio.
+- Lo leído se junta con lo que publicó el robot; manda la lectura más nueva (`combinarLotes`).
+- Código: `src/data/sdt.js` (consulta) y `desdeExistenciaSdt` en `src/domain/lotes.js`.
+- Si algún día se agrega una política de contenido (CSP), `connect-src` debe incluir `https://apicloudfruit.cylfruit.com`.
 
 Para que funcione hace falta, una sola vez:
 

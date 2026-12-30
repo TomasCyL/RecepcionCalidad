@@ -1,5 +1,5 @@
 // Service worker: deja la app disponible sin señal. Al cambiar VERSION se renueva la caché.
-const VERSION = '1.0.9';
+const VERSION = '1.1.0';
 const CACHE = 'recepcion-calidad-v' + VERSION;
 const ARCHIVOS = [
   './',
@@ -14,6 +14,7 @@ const ARCHIVOS = [
   'src/data/graph.js',
   'src/data/listas.js',
   'src/data/mapeo.js',
+  'src/data/sdt.js',
   'src/data/sp-local.js',
   'src/data/sp.js',
   'src/data/sync.js',

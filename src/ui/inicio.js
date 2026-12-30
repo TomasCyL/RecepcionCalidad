@@ -1,5 +1,5 @@
 // Pantalla de inicio: nueva recepción, borradores y enviados.
-import { ctx, uso } from './contexto.js';
+import { ctx } from './contexto.js';
 import { h, montar, ir, confirmar } from './dom.js';
 import { encabezado, franjaDemo, ETIQUETA_SYNC } from './marco.js';
 import { tieneRol, ETIQUETA_ESTADO } from '../domain/estados.js';
@@ -28,13 +28,7 @@ export async function pantallaInicio() {
   const enviados = registros.filter(r => ['ENVIADA', 'VALIDADA'].includes(r.estado)).slice(0, 30);
   const puedeRegistrar = tieneRol(ctx.usuario, 'registrador');
 
-  const nueva = especie => async () => {
-    if (ctx.cat.lotesSdt.some(l => l.especie === especie)) return ir(`#/nueva/${especie}`);
-    const reg = ctx.db.nuevoRegistro(especie, ctx.usuario);
-    await ctx.db.guardarRegistro(reg);
-    await uso('NUEVO_REGISTRO', especie);
-    ir(`#/registro/${reg.idLocal}/cabecera`);
-  };
+  const nueva = especie => () => ir(`#/nueva/${especie}`);   // siempre se pasa por los lotes: desde ahí se lee SDT a pedido
   const borrar = reg => async e => {
     e.preventDefault(); e.stopPropagation();
     if (await confirmar('Eliminar borrador', `Se eliminará el borrador del lote ${reg.cabecera.lote || 'sin número'}. No se puede deshacer.`, 'Eliminar')) {
