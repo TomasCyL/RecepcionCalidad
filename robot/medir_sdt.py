@@ -1,38 +1,37 @@
-"""Medición temporal (solo lectura): cuánto demora SDT en entregar las recepciones filtradas por fecha
-y si acepta consultas directas desde el sitio de la app. No escribe en ninguna parte ni imprime datos de productores."""
+"""Medición temporal (solo lectura): busca una consulta de SDT más liviana para la lectura a pedido.
+No escribe en ninguna parte ni imprime datos de productores."""
 import base64, json, os, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import sincronizar_lotes as s
 
-hoy = s.hoy_chile()
-desde = hoy - timedelta(days=1)
+hoy = s.hoy_chile(); ayer = hoy - timedelta(days=1)
 cred = 'Basic ' + base64.b64encode(f"{os.environ['SDT_USUARIO']}:{os.environ['SDT_CLAVE']}".encode()).decode()
+CB = 'https://apicloudfruit.cylfruit.com/produccion/cb/'
 
-def pedir(nombre, d, h):
-    url = f'{s.SDT_BASE}/{nombre}/1/%20/{d}/{h}/json/10125/0?_={int(time.time())}'
+def pedir(ruta):
     t = time.time()
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={'Accept': 'application/json', 'Authorization': cred}), timeout=120) as r:
-            filas = s.registros(json.loads(r.read().decode('utf-8-sig')))
+        with urllib.request.urlopen(urllib.request.Request(CB + ruta + f'?_={int(t)}', headers={'Accept': 'application/json', 'Accept-Encoding': 'identity', 'Authorization': cred}), timeout=75) as r:
+            crudo = r.read()
+        dt = time.time() - t
+        try:
+            filas = s.registros(json.loads(crudo.decode('utf-8-sig')))
+        except Exception:
+            return f'{ruta} -> {len(crudo)/1e6:.1f} MB no legible, {dt:.1f} s'
     except urllib.error.HTTPError as e:
-        return f'HTTP {e.code} en {time.time()-t:.1f} s'
+        return f'{ruta} -> HTTP {e.code}, {time.time()-t:.1f} s'
     except Exception as e:
-        return f'{type(e).__name__} en {time.time()-t:.1f} s'
-    fechas = sorted({f for f in (s.a_fecha(s.dato(x, 'fecha')) for x in filas) if f})
-    rango = f'{fechas[0]} a {fechas[-1]}' if fechas else 'sin fechas'
-    return f'{len(filas)} filas, {len({s.texto(s.dato(x, "lote")) for x in filas})} lotes, {rango}, {time.time()-t:.1f} s'
+        return f'{ruta} -> {type(e).__name__}, {time.time()-t:.1f} s'
+    col = sorted(filas[0]) if filas and isinstance(filas[0], dict) else []
+    fechas = sorted({str(f) for f in (s.a_fecha(x.get('FechaRecepcion') or x.get('Fecha')) for x in filas) if f}) if col else []
+    return f'{ruta} -> {len(filas)} filas, {len(crudo)/1e6:.1f} MB, {dt:.1f} s, {fechas[:1]} a {fechas[-1:]}, {",".join(col)[:900]}'
 
-for formato in ('%Y-%m-%d', '%d-%m-%Y', '%Y%m%d'):
-    print('Recepción', formato, '->', pedir('InformeRecepcionFrutaProceso', desde.strftime(formato), hoy.strftime(formato)), flush=True)
-print('Recepción sin filtro ->', pedir('InformeRecepcionFrutaProceso', '%20', '%20'), flush=True)
-print('Proceso sin filtro ->', pedir('InformeIngresoLoteAProceso', '%20', '%20'), flush=True)
-print('Proceso %Y-%m-%d ->', pedir('InformeIngresoLoteAProceso', desde.isoformat(), hoy.isoformat()), flush=True)
-
-req = urllib.request.Request(s.SDT_BASE + '/InformeRecepcionFrutaProceso/1/%20/%20/%20/json/10125/0', method='OPTIONS', headers={
-    'Origin': 'https://tomascyl.github.io', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization'})
-try:
-    with urllib.request.urlopen(req, timeout=30) as r:
-        codigo, cab = r.status, r.headers
-except urllib.error.HTTPError as e:
-    codigo, cab = e.code, e.headers
-print('Consulta directa desde la app ->', codigo, {k: v for k, v in cab.items() if k.lower().startswith('access-control')})
+D, G = 'CB_GenerarDataReportes/', 'CB_GenerarReportes/'
+rutas = [D + 'InformeRecepcionFrutaProceso/1/%20/%20/%20/json/10125/0',
+         D + 'InformeExistenciaLote/1/json/10125/0', D + 'InformeExistenciaLote/1/%20/json/10125/0',
+         D + 'InformeExistenciaLote/1/%20/%20/json/10125/0', D + 'InformeExistenciaLote/1/%20/%20/%20/json/10125/0',
+         G + f'InformeRecepcionFrutaProceso/1/%20/{ayer}/{hoy}/json/10125/0', G + f'InformeRecepcionFrutaProceso/1/%20/{ayer:%Y%m%d}/{hoy:%Y%m%d}/json/10125/0']
+with ThreadPoolExecutor(3) as ex:
+    for r in ex.map(pedir, rutas):
+        print('M', r, flush=True)
