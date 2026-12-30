@@ -1,11 +1,10 @@
 name: Sincronizar SDT
 
 # Lee de SDT los lotes recibidos y los deja en la lista RC_SDT de SharePoint para la app Recepción Calidad.
-# Por ahora solo a pedido (Actions > Sincronizar SDT > Run workflow). Cuando la primera corrida termine en verde,
-# quitar el # de las dos líneas de «schedule» para que corra solo cada cinco minutos.
+# Corre solo cada cinco minutos y también a pedido (Actions > Sincronizar SDT > Run workflow).
 on:
-  # schedule:
-  #   - cron: '*/5 * * * *'
+  schedule:
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
